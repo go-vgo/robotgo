@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"unicode/utf16"
 	"unicode/utf8"
 	"unsafe"
@@ -319,10 +320,27 @@ func (h *keyHeld) set(vk uint16, down bool) {
 	}
 }
 
-// post posts one key event to hwnd and updates the held state.
+// holds reports whether vk is an Alt or Ctrl key that is already down.
+func (h *keyHeld) holds(vk uint16) bool {
+	switch genericVK(vk) {
+	case win.VK_MENU:
+		return h.alt
+	case win.VK_CONTROL:
+		return h.ctrl
+	}
+	return false
+}
+
+// post posts one key event to hwnd and updates the held state; a press that
+// fails to post never reached the window and leaves the state unchanged.
 func (h *keyHeld) post(hwnd win.HWND, vk uint16, up bool) error {
-	msg, lp := h.next(vk, up)
-	return postMessage(hwnd, msg, uintptr(genericVK(vk)), lp)
+	n := *h
+	msg, lp := n.next(vk, up)
+	err := postMessage(hwnd, msg, uintptr(genericVK(vk)), lp)
+	if err == nil || up {
+		*h = n
+	}
+	return err
 }
 
 // next updates the held state for one key event and returns its message and
@@ -359,16 +377,35 @@ func genericVK(vk uint16) uint16 {
 	return vk
 }
 
+// postHeld keeps each window's keyHeld between postKeySeq calls: a key posted
+// while an earlier call's Alt is still down is a system key, and that Alt's
+// release is not mistaken for a lone Alt press.
+var (
+	postHeldMu sync.Mutex
+	postHeld   = map[win.HWND]keyHeld{}
+)
+
 // postKeySeq posts mods then vk (down), or vk then mods in reverse (up). A
 // partial press releases the keys posted so far; a release continues past
 // failures so no modifier is left stuck down.
 func postKeySeq(hwnd win.HWND, vk uint16, mods []uint16, up bool) error {
-	var h keyHeld
+	postHeldMu.Lock()
+	defer postHeldMu.Unlock()
+	h := postHeld[hwnd]
+	defer func() {
+		if h == (keyHeld{}) {
+			delete(postHeld, hwnd)
+		} else {
+			postHeld[hwnd] = h
+		}
+	}()
 	send := func(vk uint16, up bool) error { return h.post(hwnd, vk, up) }
 	vks := append(append([]uint16{}, mods...), vk)
 	if up {
-		for _, k := range vks { // replay the presses being released
-			h.next(k, false)
+		for _, k := range vks { // replay the presses hwnd has not seen
+			if !h.holds(k) {
+				h.next(k, false)
+			}
 		}
 		return releaseKeys(send, vks)
 	}

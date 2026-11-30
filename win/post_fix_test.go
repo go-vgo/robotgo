@@ -30,7 +30,10 @@ type postedMsg struct{ hwnd, msg, wp, lp uintptr }
 func capturePosts(t *testing.T, fail int) *[]postedMsg {
 	t.Helper()
 	oldPost, oldThread, oldSleep := postMessageW, getWindowThreadProcessID, pub.KeySleep
-	t.Cleanup(func() { postMessageW, getWindowThreadProcessID, pub.KeySleep = oldPost, oldThread, oldSleep })
+	t.Cleanup(func() {
+		postMessageW, getWindowThreadProcessID, pub.KeySleep = oldPost, oldThread, oldSleep
+		clear(postHeld) // tests may leave keys held
+	})
 	getWindowThreadProcessID = func(win.HWND, *uint32) uint32 { return 0 }
 	pub.KeySleep = 0
 	got := &[]postedMsg{}
@@ -98,7 +101,8 @@ func TestPostLoneAltReleasesAsSysKey(t *testing.T) {
 		}
 	}
 
-	// A separate up-toggle replays the held keys before releasing them.
+	// An up-toggle without an earlier press replays its keys before releasing
+	// them.
 	cases := []struct {
 		key  string
 		mods []string
@@ -116,6 +120,94 @@ func TestPostLoneAltReleasesAsSysKey(t *testing.T) {
 		if !reflect.DeepEqual(msgs(*got), c.want) {
 			t.Errorf("toggle up %s %v posted %v, want %v", c.key, c.mods, msgs(*got), c.want)
 		}
+	}
+}
+
+// Alt held by one call makes the keys of later calls to that window system
+// keys, and its release after such a key is a plain WM_KEYUP.
+func TestPostAltHeldAcrossCalls(t *testing.T) {
+	oldNotPid := NotPid
+	t.Cleanup(func() { NotPid = oldNotPid })
+	NotPid = true
+
+	got := capturePosts(t, 0)
+	w := WindowInfo{ID: 7}
+	toggle := func(key, dir string, mods ...string) func() error {
+		return func() error { return PostKeyToggle(w, key, dir, mods...) }
+	}
+	const sysDown, sysUp = wmSysKeyDown, wmSysKeyDown + 1
+	chord := [][2]uintptr{{sysDown, win.VK_MENU}, {sysDown, win.VK_F4}, {sysUp, win.VK_F4}, {wmKeyUp, win.VK_MENU}}
+	cases := []struct {
+		name  string
+		calls []func() error
+		want  [][2]uintptr
+	}{
+		{"split chord", []func() error{
+			toggle("alt", "down"),
+			func() error { return PostKeyTap(w, "f4") },
+			toggle("alt", "up"),
+		}, chord},
+		{"split chord by pid", []func() error{
+			func() error { return KeyToggle("alt", 7) },
+			func() error { return KeyTap("f4", 7) },
+			func() error { return KeyToggle("alt", 7, "up") },
+		}, chord},
+		{"chord then alt up", []func() error{
+			toggle("a", "down", "alt"),
+			toggle("alt", "up"),
+		}, [][2]uintptr{{sysDown, win.VK_MENU}, {sysDown, 'A'}, {wmKeyUp, win.VK_MENU}}},
+		{"chord repeated on release", []func() error{
+			toggle("a", "down", "alt"),
+			toggle("a", "up", "alt"),
+		}, [][2]uintptr{{sysDown, win.VK_MENU}, {sysDown, 'A'}, {sysUp, 'A'}, {wmKeyUp, win.VK_MENU}}},
+		{"lone alt", []func() error{
+			toggle("alt", "down"),
+			toggle("alt", "up"),
+		}, [][2]uintptr{{sysDown, win.VK_MENU}, {sysUp, win.VK_MENU}}},
+		{"other window", []func() error{
+			toggle("alt", "down"),
+			func() error { return PostKeyTap(WindowInfo{ID: 8}, "a") },
+			toggle("alt", "up"),
+		}, [][2]uintptr{{sysDown, win.VK_MENU}, {wmKeyDown, 'A'}, {wmKeyUp, 'A'}, {sysUp, win.VK_MENU}}},
+	}
+	for _, c := range cases {
+		*got = nil
+		for _, call := range c.calls {
+			if err := call(); err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+		}
+		if !reflect.DeepEqual(msgs(*got), c.want) {
+			t.Errorf("%s posted %v, want %v", c.name, msgs(*got), c.want)
+		}
+		for _, m := range *got {
+			// The context bit is set while Alt is down, so not on its own release.
+			altDown := m.msg == sysDown || m.msg == sysUp && m.wp != win.VK_MENU
+			if (m.lp&(1<<29) != 0) != altDown {
+				t.Errorf("%s: message %#x key %#x lParam %#x: wrong context bit", c.name, m.msg, m.wp, m.lp)
+			}
+		}
+		if len(postHeld) != 0 {
+			t.Errorf("%s left held state %v", c.name, postHeld)
+		}
+	}
+}
+
+// A press that fails to post is not remembered as held.
+func TestPostFailedAltPressNotHeld(t *testing.T) {
+	got := capturePosts(t, 1)
+	w := WindowInfo{ID: 7}
+	if err := PostKeyToggle(w, "alt", "down"); err == nil {
+		t.Fatal("post failure must be returned")
+	}
+	if len(postHeld) != 0 {
+		t.Errorf("failed press left held state %v", postHeld)
+	}
+	if err := PostKeyToggle(w, "a", "down"); err != nil {
+		t.Fatal(err)
+	}
+	if m := (*got)[1]; m.msg != wmKeyDown {
+		t.Errorf("key after a failed Alt press posted %#x, want WM_KEYDOWN", m.msg)
 	}
 }
 

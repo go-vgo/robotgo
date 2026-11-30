@@ -225,7 +225,11 @@ func PostKeyTap(w WindowInfo, key string, mods ...string) error {
 }
 
 // PostKeyToggle presses ("down") or releases ("up") key in window w.
-// Modifiers are pressed before the key and released after it.
+// Modifiers are pressed before the key and released after it. Alt and Ctrl
+// stay held in w until their "up": keys posted in between are Alt chords
+// (WM_SYSKEYDOWN) and that Alt releases as WM_KEYUP, while Alt released with
+// no key in between is a lone Alt (WM_SYSKEYUP). An "up" for keys that were
+// not pressed in w is posted as if they had just been pressed together.
 func PostKeyToggle(w WindowInfo, key, direction string, mods ...string) error {
 	if w.ID == 0 {
 		return ErrNotFound
