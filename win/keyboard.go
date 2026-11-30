@@ -319,8 +319,8 @@ func keyHwnd(pid int) (win.HWND, error) {
 // what menus and Alt accelerators (Alt+F4, Alt+letter) handle. menuDown mirrors
 // win32k's bMenuDownRecently: a lone Alt press releases as WM_SYSKEYUP, while
 // Alt released after another system key is a plain WM_KEYUP. alt and ctrl hold
-// one bit per held key (generic, left, right), so the modifier stays down
-// until every side is released.
+// one bit per side, so the modifier stays down until both sides are released;
+// the generic key is the left one, exactly as its posted messages are.
 type keyHeld struct {
 	alt, ctrl uint8
 	menuDown  bool
@@ -331,10 +331,8 @@ type keyHeld struct {
 func (h *keyHeld) mod(vk uint16) (*uint8, uint8) {
 	bit := uint8(1)
 	switch vk {
-	case win.VK_LMENU, win.VK_LCONTROL:
-		bit = 2
 	case win.VK_RMENU, win.VK_RCONTROL:
-		bit = 4
+		bit = 2
 	}
 	switch genericVK(vk) {
 	case win.VK_MENU:

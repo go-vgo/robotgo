@@ -273,7 +273,8 @@ func TestPostAltHeldAcrossFocusChange(t *testing.T) {
 }
 
 // Each side of Alt and Ctrl is held on its own: releasing one side keeps the
-// modifier down while the other side is still held.
+// modifier down while the other side is still held. The generic key is the
+// left one, so either name releases it.
 func TestPostModifierSidesHeld(t *testing.T) {
 	got := capturePosts(t, 0)
 	w := WindowInfo{ID: 7}
@@ -289,6 +290,10 @@ func TestPostModifierSidesHeld(t *testing.T) {
 		{"alt", [][2]string{{"altl", "down"}, {"altr", "down"}, {"altr", "up"}, {"a", "down"}, {"a", "up"}, {"altl", "up"}},
 			[][2]uintptr{{sysDown, win.VK_MENU}, {sysDown, win.VK_MENU}, {sysUp, win.VK_MENU},
 				{sysDown, 'A'}, {sysUp, 'A'}, {wmKeyUp, win.VK_MENU}}},
+		{"generic alt releases left", [][2]string{{"altl", "down"}, {"alt", "up"}, {"a", "down"}},
+			[][2]uintptr{{sysDown, win.VK_MENU}, {sysUp, win.VK_MENU}, {wmKeyDown, 'A'}}},
+		{"generic ctrl releases left", [][2]string{{"ctrll", "down"}, {"ctrl", "up"}, {"alt", "down"}, {"alt", "up"}},
+			[][2]uintptr{{wmKeyDown, win.VK_CONTROL}, {wmKeyUp, win.VK_CONTROL}, {sysDown, win.VK_MENU}, {sysUp, win.VK_MENU}}},
 	} {
 		*got = nil
 		for _, k := range c.keys {
