@@ -305,8 +305,10 @@ func keyHwnd(pid int) (win.HWND, error) {
 
 // keyHeld tracks the Alt and Ctrl state of a posted key sequence. While Alt
 // is held without Ctrl, Windows delivers WM_SYSKEYDOWN/WM_SYSKEYUP, which is
-// what menus and Alt accelerators (Alt+F4, Alt+letter) handle.
-type keyHeld struct{ alt, ctrl bool }
+// what menus and Alt accelerators (Alt+F4, Alt+letter) handle. menuDown mirrors
+// win32k's bMenuDownRecently: a lone Alt press releases as WM_SYSKEYUP, while
+// Alt released after another system key is a plain WM_KEYUP.
+type keyHeld struct{ alt, ctrl, menuDown bool }
 
 func (h *keyHeld) set(vk uint16, down bool) {
 	switch vk {
@@ -319,9 +321,19 @@ func (h *keyHeld) set(vk uint16, down bool) {
 
 // post posts one key event to hwnd and updates the held state.
 func (h *keyHeld) post(hwnd win.HWND, vk uint16, up bool) error {
+	msg, lp := h.next(vk, up)
+	return postMessage(hwnd, msg, uintptr(genericVK(vk)), lp)
+}
+
+// next updates the held state for one key event and returns its message and
+// lParam, classified after the update as win32k does.
+func (h *keyHeld) next(vk uint16, up bool) (uint32, uintptr) {
 	h.set(vk, !up)
+	menu := genericVK(vk) == win.VK_MENU
 	msg, lp := uint32(wmKeyDown), keyLParam(vk, up)
-	if (h.alt && !h.ctrl) || vk == win.VK_F10 { // F10 is a system key
+	// F10 is a system key; so is Alt's release right after its own press.
+	if (h.alt && !h.ctrl) || vk == win.VK_F10 || (menu && h.menuDown) {
+		h.menuDown = menu && !up
 		msg = wmSysKeyDown
 		if h.alt {
 			lp |= 1 << 29 // context code: Alt is down
@@ -330,7 +342,7 @@ func (h *keyHeld) post(hwnd win.HWND, vk uint16, up bool) error {
 	if up {
 		msg++ // WM_KEYUP / WM_SYSKEYUP
 	}
-	return postMessage(hwnd, msg, uintptr(genericVK(vk)), lp)
+	return msg, lp
 }
 
 // genericVK maps side-specific modifier keys to the generic VK that real key
@@ -355,8 +367,8 @@ func postKeySeq(hwnd win.HWND, vk uint16, mods []uint16, up bool) error {
 	send := func(vk uint16, up bool) error { return h.post(hwnd, vk, up) }
 	vks := append(append([]uint16{}, mods...), vk)
 	if up {
-		for _, m := range mods {
-			h.set(m, true)
+		for _, k := range vks { // replay the presses being released
+			h.next(k, false)
 		}
 		return releaseKeys(send, vks)
 	}

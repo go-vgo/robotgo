@@ -80,6 +80,45 @@ func TestPostAltUsesSysKey(t *testing.T) {
 	}
 }
 
+// A lone Alt press releases as WM_SYSKEYUP (win32k bMenuDownRecently), while
+// Alt released after another key stays WM_KEYUP (see TestPostAltUsesSysKey).
+func TestPostLoneAltReleasesAsSysKey(t *testing.T) {
+	got := capturePosts(t, 0)
+	for _, key := range []string{"alt", "altr"} {
+		*got = nil
+		if err := PostKeyTap(WindowInfo{ID: 7}, key); err != nil {
+			t.Fatal(err)
+		}
+		want := [][2]uintptr{{wmSysKeyDown, win.VK_MENU}, {wmSysKeyDown + 1, win.VK_MENU}}
+		if !reflect.DeepEqual(msgs(*got), want) {
+			t.Fatalf("%s posted %v, want %v", key, msgs(*got), want)
+		}
+		if (*got)[1].lp&(1<<29) != 0 {
+			t.Errorf("%s release lParam %#x: Alt is up, context bit must be clear", key, (*got)[1].lp)
+		}
+	}
+
+	// A separate up-toggle replays the held keys before releasing them.
+	cases := []struct {
+		key  string
+		mods []string
+		want [][2]uintptr
+	}{
+		{"alt", nil, [][2]uintptr{{wmSysKeyDown + 1, win.VK_MENU}}},
+		{"a", []string{"alt"}, [][2]uintptr{{wmSysKeyDown + 1, 'A'}, {wmKeyUp, win.VK_MENU}}},
+		{"alt", []string{"ctrl"}, [][2]uintptr{{wmKeyUp, win.VK_MENU}, {wmKeyUp, win.VK_CONTROL}}},
+	}
+	for _, c := range cases {
+		*got = nil
+		if err := PostKeyToggle(WindowInfo{ID: 7}, c.key, "up", c.mods...); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(msgs(*got), c.want) {
+			t.Errorf("toggle up %s %v posted %v, want %v", c.key, c.mods, msgs(*got), c.want)
+		}
+	}
+}
+
 func TestPostKeyGenericVKAndF10(t *testing.T) {
 	got := capturePosts(t, 0)
 	if err := PostKeyTap(WindowInfo{ID: 7}, "f10", "ctrll"); err != nil {
