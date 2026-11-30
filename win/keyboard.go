@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"unicode/utf16"
 	"unicode/utf8"
 	"unsafe"
@@ -289,10 +290,10 @@ var (
 	}
 )
 
-// keyHwnd resolves the key target for pid-directed input: the focused control
-// of the pid's main window. When NotPid is set the value is an HWND (matching
+// keyWindowOf returns the window pid-directed key input addresses: the pid's
+// main window. When NotPid is set the value is an HWND (matching
 // robotgo.NotPid in the default backend).
-func keyHwnd(pid int) (win.HWND, error) {
+func keyWindowOf(pid int) (win.HWND, error) {
 	hwnd := win.HWND(uintptr(pid))
 	if !NotPid {
 		hwnd = hwndByPid(pid)
@@ -300,37 +301,97 @@ func keyHwnd(pid int) (win.HWND, error) {
 	if hwnd == 0 {
 		return 0, ErrNotFound
 	}
+	return hwnd, nil
+}
+
+// keyHwnd resolves the key target for pid-directed input: the focused control
+// of the pid's window.
+func keyHwnd(pid int) (win.HWND, error) {
+	hwnd, err := keyWindowOf(pid)
+	if err != nil {
+		return 0, err
+	}
 	return keyTarget(hwnd), nil
 }
 
 // keyHeld tracks the Alt and Ctrl state of a posted key sequence. While Alt
 // is held without Ctrl, Windows delivers WM_SYSKEYDOWN/WM_SYSKEYUP, which is
-// what menus and Alt accelerators (Alt+F4, Alt+letter) handle.
-type keyHeld struct{ alt, ctrl bool }
+// what menus and Alt accelerators (Alt+F4, Alt+letter) handle. menuDown mirrors
+// win32k's bMenuDownRecently: a lone Alt press releases as WM_SYSKEYUP, while
+// Alt released after another system key is a plain WM_KEYUP. alt and ctrl hold
+// one bit per side, so the modifier stays down until both sides are released;
+// the generic key is the left one, exactly as its posted messages are.
+type keyHeld struct {
+	alt, ctrl uint8
+	menuDown  bool
+}
+
+// mod returns the held bits of vk's modifier and vk's own bit in them, or nil
+// when vk is not an Alt or Ctrl key.
+func (h *keyHeld) mod(vk uint16) (*uint8, uint8) {
+	bit := uint8(1)
+	switch vk {
+	case win.VK_RMENU, win.VK_RCONTROL:
+		bit = 2
+	}
+	switch genericVK(vk) {
+	case win.VK_MENU:
+		return &h.alt, bit
+	case win.VK_CONTROL:
+		return &h.ctrl, bit
+	}
+	return nil, 0
+}
 
 func (h *keyHeld) set(vk uint16, down bool) {
-	switch vk {
-	case win.VK_MENU, win.VK_LMENU, win.VK_RMENU:
-		h.alt = down
-	case win.VK_CONTROL, win.VK_LCONTROL, win.VK_RCONTROL:
-		h.ctrl = down
+	m, bit := h.mod(vk)
+	switch {
+	case m == nil:
+	case down:
+		*m |= bit
+	default:
+		*m &^= bit
 	}
 }
 
-// post posts one key event to hwnd and updates the held state.
+// holds reports whether vk is an Alt or Ctrl key that is already down.
+func (h *keyHeld) holds(vk uint16) bool {
+	m, bit := h.mod(vk)
+	return m != nil && *m&bit != 0
+}
+
+// post posts one key event to hwnd and updates the held state; a press that
+// fails to post never reached the window and leaves the state unchanged. A
+// failed release still counts as released, so a window that is gone (closed
+// by its own Alt+F4, say) does not stay held.
 func (h *keyHeld) post(hwnd win.HWND, vk uint16, up bool) error {
+	n := *h
+	msg, lp := n.next(vk, up)
+	err := postMessage(hwnd, msg, uintptr(genericVK(vk)), lp)
+	if err == nil || up {
+		*h = n
+	}
+	return err
+}
+
+// next updates the held state for one key event and returns its message and
+// lParam, classified after the update as win32k does.
+func (h *keyHeld) next(vk uint16, up bool) (uint32, uintptr) {
 	h.set(vk, !up)
+	alt, menu := h.alt != 0, genericVK(vk) == win.VK_MENU
 	msg, lp := uint32(wmKeyDown), keyLParam(vk, up)
-	if (h.alt && !h.ctrl) || vk == win.VK_F10 { // F10 is a system key
+	// F10 is a system key; so is Alt's release right after its own press.
+	if (alt && h.ctrl == 0) || vk == win.VK_F10 || (menu && h.menuDown) {
+		h.menuDown = menu && !up
 		msg = wmSysKeyDown
-		if h.alt {
+		if alt {
 			lp |= 1 << 29 // context code: Alt is down
 		}
 	}
 	if up {
 		msg++ // WM_KEYUP / WM_SYSKEYUP
 	}
-	return postMessage(hwnd, msg, uintptr(genericVK(vk)), lp)
+	return msg, lp
 }
 
 // genericVK maps side-specific modifier keys to the generic VK that real key
@@ -347,16 +408,37 @@ func genericVK(vk uint16) uint16 {
 	return vk
 }
 
-// postKeySeq posts mods then vk (down), or vk then mods in reverse (up). A
-// partial press releases the keys posted so far; a release continues past
-// failures so no modifier is left stuck down.
+// postHeld keeps each window's keyHeld between postKeySeq calls: a key posted
+// while an earlier call's Alt is still down is a system key, and that Alt's
+// release is not mistaken for a lone Alt press.
+var (
+	postHeldMu sync.Mutex
+	postHeld   = map[win.HWND]keyHeld{}
+)
+
+// postKeySeq posts mods then vk (down), or vk then mods in reverse (up), to
+// hwnd's focused control; the held state belongs to hwnd, so it survives a
+// focus change between calls. A partial press releases the keys posted so
+// far; a release continues past failures so no modifier is left stuck down.
 func postKeySeq(hwnd win.HWND, vk uint16, mods []uint16, up bool) error {
-	var h keyHeld
-	send := func(vk uint16, up bool) error { return h.post(hwnd, vk, up) }
+	target := keyTarget(hwnd)
+	postHeldMu.Lock()
+	defer postHeldMu.Unlock()
+	h := postHeld[hwnd]
+	defer func() {
+		if h == (keyHeld{}) {
+			delete(postHeld, hwnd)
+		} else {
+			postHeld[hwnd] = h
+		}
+	}()
+	send := func(vk uint16, up bool) error { return h.post(target, vk, up) }
 	vks := append(append([]uint16{}, mods...), vk)
 	if up {
-		for _, m := range mods {
-			h.set(m, true)
+		for _, k := range vks { // replay the presses hwnd has not seen
+			if !h.holds(k) {
+				h.next(k, false)
+			}
 		}
 		return releaseKeys(send, vks)
 	}
@@ -422,7 +504,7 @@ func KeyTap(key string, args ...interface{}) error {
 func sendKeys(pid int, vks []uint16, up bool) error {
 	n := len(vks) - 1
 	if pid != 0 {
-		hwnd, err := keyHwnd(pid)
+		hwnd, err := keyWindowOf(pid)
 		if err != nil {
 			return err
 		}
