@@ -15,6 +15,7 @@ examples/bitmap/test31.tif
 examples/bitmap/tocbitmap.png
 examples/bitmap/teststr.png
 test/test.png
+test/tmp/
 
 # Debug files
 *.dSYM/
