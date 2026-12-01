@@ -48,6 +48,7 @@ Display *XGetMainDisplay(void) {
 }
 
 void setXDisplay(char *name) {
+	free(displayName);
 	displayName = strdup(name);
 	hasDisplayNameChanged = 1;
 }

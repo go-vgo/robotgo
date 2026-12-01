@@ -477,6 +477,7 @@ func main() {
   robotgo.Save(img, "test_1.png")
 
   bit2 := robotgo.ToCBitmap(robotgo.ImgToBitmap(img))
+  defer robotgo.FreeBitmap(bit2)
   fx, fy := bitmap.Find(bit2)
   fmt.Println("FindBitmap------ ", fx, fy)
   robotgo.Move(fx, fy)

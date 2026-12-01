@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -86,6 +87,33 @@ func TestImgToBitmap(t *testing.T) {
 	}
 	if bit.Bytewidth < 4*3 || bit.BitsPixel != 32 || bit.BytesPerPixel != 4 {
 		t.Fatalf("bitmap layout = %+v", bit)
+	}
+}
+
+// A cropped image keeps its parent's stride but its Pix stops at the last
+// pixel; the Bitmap must still hold Bytewidth*Height bytes (a short buffer is
+// read out of bounds, which -race reports through checkptr).
+func TestBitmapCroppedImage(t *testing.T) {
+	parent := testRGBA(100, 2)
+	for _, r := range []image.Rectangle{
+		image.Rect(99, 1, 100, 2), // bottom-right pixel: 4 of 400 bytes
+		image.Rect(50, 0, 100, 2), // right half: 600 of 800 bytes
+	} {
+		crop := parent.SubImage(r).(*image.RGBA)
+		want := make([]uint8, crop.Stride*r.Dy())
+		copy(want, crop.Pix)
+
+		for name, bit := range map[string]Bitmap{
+			"RGBAToBitmap": RGBAToBitmap(crop),
+			"ImgToBitmap":  ImgToBitmap(crop),
+		} {
+			if bit.Width != r.Dx() || bit.Height != r.Dy() || bit.Bytewidth != crop.Stride {
+				t.Fatalf("%s(%v) = %+v", name, r, bit)
+			}
+			if got := ToRGBAGo(bit); !bytes.Equal(got.Pix, want) {
+				t.Fatalf("%s(%v) round trip Pix[:8] = %v, want %v then zero padding", name, r, got.Pix[:8], want[:8])
+			}
+		}
 	}
 }
 
@@ -304,5 +332,27 @@ func assertSamePixels(t *testing.T, want, got image.Image) {
 				t.Fatalf("pixel (%d,%d) = %v, want %v", x, y, got.At(x, y), want.At(x, y))
 			}
 		}
+	}
+}
+
+// GetText runs tesseract (the command, or libtesseract under -tags ocr): a
+// blank image has no text, a missing image is an error.
+func TestGetText(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := GetText(filepath.Join(dir, "missing.png"), "zh"); err == nil {
+		t.Error("GetText missing file: want error")
+	}
+
+	blank := filepath.Join(dir, "blank.png")
+	if err := SavePng(image.NewRGBA(image.Rect(0, 0, 64, 32)), blank); err != nil {
+		t.Fatal(err)
+	}
+	text, err := GetText(blank)
+	if err != nil {
+		t.Skipf("tesseract unusable: %v", err)
+	}
+	// some versions end each page with a form feed
+	if strings.TrimSpace(text) != "" {
+		t.Errorf("GetText(blank) = %q, want no text", text)
 	}
 }

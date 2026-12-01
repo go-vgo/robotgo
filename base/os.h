@@ -50,7 +50,7 @@
 		#define RobotGo_32
 	#endif
 #else
-	#if defined (__x86_64__)
+	#if defined (__x86_64__) || defined (__LP64__)
 		#define RobotGo_64
 	#else
 		#define RobotGo_32

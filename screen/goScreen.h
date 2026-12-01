@@ -75,12 +75,9 @@ char* set_XDisplay_name(char* name) {
 char* get_XDisplay_name() {
 	#if defined(USE_X11)
 		const char* display = getXDisplay();
-		
-		char* sd = (char*)calloc(100, sizeof(char*));
-		if (sd) { strcpy(sd, display); }
-		return sd;
+		return strdup(display ? display : "");
 	#else
-		return "GetXDisplayName is only supported on Linux";
+		return strdup("GetXDisplayName is only supported on Linux");
 	#endif
 }
 

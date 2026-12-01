@@ -57,6 +57,7 @@ robotgo/
 ├── robotgo_x11.go          # Cgo X11: !darwin && !windows && no pure-Go tag
 ├── robotgo_android.go, robotgo_adb.go
 ├── robotgo_ocr.go          # //go:build ocr only — not in normal builds (gosseract OCR)
+├── robotgo_ocr_cmd.go      # //go:build !ocr — GetText via the tesseract command
 ├── darwin.go               # darwin && (mac || purego) — wires darwin/
 ├── windows_n.go            # windows && (win || purego) — wires win/
 ├── x11_n.go                # linux && x11 — wires x11/

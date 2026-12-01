@@ -13,7 +13,6 @@ package robotgo
 
 import (
 	"image"
-	"os/exec"
 	"unsafe"
 
 	"github.com/vcaesar/imgo"
@@ -96,7 +95,7 @@ func RGBAToBitmap(r1 *image.RGBA) (bit Bitmap) {
 	bit.Height = r1.Bounds().Size().Y
 	bit.Bytewidth = r1.Stride
 
-	src := ToUint8p(r1.Pix)
+	src := ToUint8p(fullRows(r1.Pix, r1.Stride, bit.Height))
 	bit.ImgBuf = src
 
 	bit.BitsPixel = 32
@@ -113,12 +112,25 @@ func ImgToBitmap(m image.Image) (bit Bitmap) {
 	pix, stride, _ := imgo.EncodeImg(m)
 	bit.Bytewidth = stride
 
-	src := ToUint8p(pix)
+	src := ToUint8p(fullRows(pix, stride, bit.Height))
 	bit.ImgBuf = src
 	//
 	bit.BitsPixel = 32
 	bit.BytesPerPixel = 32 / 8
 	return
+}
+
+// fullRows pads pix to the stride*height bytes a Bitmap holds: a cropped image
+// keeps its parent's stride, but its Pix stops at the last pixel.
+func fullRows(pix []uint8, stride, height int) []uint8 {
+	n := stride * height
+	if len(pix) >= n {
+		return pix
+	}
+
+	full := make([]uint8, n)
+	copy(full, pix)
+	return full
 }
 
 // ToUint8p convert the []uint8 to uint8 pointer
@@ -156,25 +168,4 @@ func copyToVUint8A(dst []uint8, src *uint8) {
 		dst[i+2] = val(src, i)
 		dst[i+3] = val(src, i+3)
 	}
-}
-
-// GetText get the image text by tesseract ocr
-//
-// robotgo.GetText(imgPath, lang string)
-func GetText(imgPath string, args ...string) (string, error) {
-	var lang = "eng"
-
-	if len(args) > 0 {
-		lang = args[0]
-		if lang == "zh" {
-			lang = "chi_sim"
-		}
-	}
-
-	body, err := exec.Command("tesseract", imgPath,
-		"stdout", "-l", lang).Output()
-	if err != nil {
-		return "", err
-	}
-	return string(body), nil
 }

@@ -53,3 +53,17 @@ func TestRoundTripCLocale(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// A missing pbpaste/pbcopy surfaces as an error, not as empty text.
+func TestMissingCommands(t *testing.T) {
+	paste, cp := pasteCmdArgs, copyCmdArgs
+	t.Cleanup(func() { pasteCmdArgs, copyCmdArgs = paste, cp })
+	pasteCmdArgs, copyCmdArgs = "robotgo-no-such-pbpaste", "robotgo-no-such-pbcopy"
+
+	if s, err := readAll(); err == nil || s != "" {
+		t.Errorf("readAll = %q, %v; want \"\", error", s, err)
+	}
+	if err := writeAll("x"); err == nil {
+		t.Error("writeAll: want error")
+	}
+}
