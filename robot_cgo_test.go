@@ -174,6 +174,34 @@ func TestCBitmapCropped(t *testing.T) {
 	}
 }
 
+// A Bitmap whose buffer ends at the last pixel (image.RGBA layout, no final
+// row padding) must not be read past its end; the C padding is zeroed.
+func TestToCBitmapShortBuffer(t *testing.T) {
+	const w, h, stride = 1, 2, 400
+	pix := make([]uint8, stride+w*4) // 404 bytes, not stride*h = 800
+	for i := range pix {
+		pix[i] = uint8(i%251 + 1)
+	}
+
+	bit := ToCBitmap(Bitmap{ImgBuf: &pix[0], Width: w, Height: h,
+		Bytewidth: stride, BitsPixel: 32, BytesPerPixel: 4})
+	defer FreeBitmap(bit)
+
+	got := unsafe.Slice((*uint8)(bit.imageBuffer), stride*h)
+	tt.True(t, bytes.Equal(pix, got[:len(pix)]))
+	tt.True(t, bytes.Equal(make([]uint8, stride*h-len(pix)), got[len(pix):]))
+}
+
+// Without BytesPerPixel the last row's pixel width is unknown, so every row is
+// copied whole.
+func TestToCBitmapNoBytesPerPixel(t *testing.T) {
+	pix := []uint8{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
+	bit := ToCBitmap(Bitmap{ImgBuf: &pix[0], Width: 2, Height: 2, Bytewidth: 8})
+	defer FreeBitmap(bit)
+
+	tt.True(t, bytes.Equal(pix, unsafe.Slice((*uint8)(bit.imageBuffer), len(pix))))
+}
+
 // Bytes that do not decode used to reach ImgToBitmap as a nil image and panic.
 func TestByteToCBitmapInvalid(t *testing.T) {
 	bit := ByteToCBitmap([]byte("not an image"))

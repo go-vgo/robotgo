@@ -18,7 +18,6 @@ import (
 	"image/color"
 	"image/png"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -336,8 +335,8 @@ func assertSamePixels(t *testing.T, want, got image.Image) {
 	}
 }
 
-// GetText shells out to tesseract: a blank image has no text, a missing
-// image (or a missing tesseract) is an error.
+// GetText runs tesseract (the command, or libtesseract under -tags ocr): a
+// blank image has no text, a missing image is an error.
 func TestGetText(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := GetText(filepath.Join(dir, "missing.png"), "zh"); err == nil {
@@ -349,12 +348,6 @@ func TestGetText(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, err := GetText(blank)
-	if _, lookErr := exec.LookPath("tesseract"); lookErr != nil {
-		if err == nil {
-			t.Error("GetText without tesseract: want error")
-		}
-		return
-	}
 	if err != nil {
 		t.Skipf("tesseract unusable: %v", err)
 	}

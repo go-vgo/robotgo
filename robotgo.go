@@ -317,14 +317,21 @@ func ToBitmap(bit CBitmap) Bitmap {
 	return bitmap
 }
 
-// ToCBitmap trans Bitmap to C.MMBitmapRef; the pixels (bit.ImgBuf must hold
-// Bytewidth*Height bytes) are copied into C memory, so the result must be
-// released with FreeBitmap.
+// ToCBitmap trans Bitmap to C.MMBitmapRef; the pixels are copied into C
+// memory, so the result must be released with FreeBitmap. Like image.RGBA,
+// bit.ImgBuf may end at the last pixel, Width*BytesPerPixel into its last row
+// (a cropped image has no padding after it); the C copy's padding is zeroed.
 func ToCBitmap(bit Bitmap) CBitmap {
 	var buf *C.uint8_t
 	if n := bit.Bytewidth * bit.Height; bit.ImgBuf != nil && n > 0 {
 		buf = (*C.uint8_t)(C.malloc(C.size_t(n)))
-		copy(unsafe.Slice((*uint8)(buf), n), unsafe.Slice(bit.ImgBuf, n))
+		dst := unsafe.Slice((*uint8)(buf), n)
+		srcLen := n
+		if last := bit.Width * int(bit.BytesPerPixel); last > 0 && last < bit.Bytewidth {
+			srcLen -= bit.Bytewidth - last
+		}
+		copy(dst, unsafe.Slice(bit.ImgBuf, srcLen))
+		clear(dst[srcLen:])
 	}
 
 	cbitmap := C.createMMBitmap_c(
