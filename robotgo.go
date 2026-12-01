@@ -317,8 +317,9 @@ func ToBitmap(bit CBitmap) Bitmap {
 	return bitmap
 }
 
-// ToCBitmap trans Bitmap to C.MMBitmapRef; the pixels are copied into C
-// memory, so the result must be released with FreeBitmap.
+// ToCBitmap trans Bitmap to C.MMBitmapRef; the pixels (bit.ImgBuf must hold
+// Bytewidth*Height bytes) are copied into C memory, so the result must be
+// released with FreeBitmap.
 func ToCBitmap(bit Bitmap) CBitmap {
 	var buf *C.uint8_t
 	if n := bit.Bytewidth * bit.Height; bit.ImgBuf != nil && n > 0 {
