@@ -48,7 +48,7 @@ RobotGo 支援 Mac、Windows 和 Linux；並且支援 arm64 與 x86-amd64 架構
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [API 文件](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md)（已棄用，不再更新）
+- [API 文件](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md)（已棄用，不再更新）
 
 ## Donate
 

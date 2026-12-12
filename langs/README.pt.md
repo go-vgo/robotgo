@@ -48,7 +48,7 @@ O [RobotGo-Pro](https://github.com/vcaesar/robotgo-pro) oferece versões em Java
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [Documentação da API](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (Obsoleta, sem atualizações)
+- [Documentação da API](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (Obsoleta, sem atualizações)
 
 ## Donate
 

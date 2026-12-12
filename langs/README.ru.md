@@ -48,7 +48,7 @@ RobotGo поддерживает Mac, Windows и Linux; а также подде
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [Документация API](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (устарела, больше не обновляется)
+- [Документация API](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (устарела, больше не обновляется)
 
 ## Donate
 

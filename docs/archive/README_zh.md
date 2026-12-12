@@ -38,8 +38,8 @@ RobotGo 支持 Mac, Windows, and Linux(X11).
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
 
-<!-- - [中文文档](https://github.com/go-vgo/robotgo/blob/master/docs/doc_zh.md) (弃用)
-- [English Docs](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (弃用) -->
+<!-- - [中文文档](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc_zh.md) (弃用)
+- [English Docs](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (弃用) -->
 
 ## Binding:
 

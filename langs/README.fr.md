@@ -48,7 +48,7 @@ Je développe actuellement [Codg](https://github.com/vcaesar/codg), un système 
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [Documentation de l'API](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (obsolète, plus mise à jour)
+- [Documentation de l'API](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (obsolète, plus mise à jour)
 
 ## Donate
 
