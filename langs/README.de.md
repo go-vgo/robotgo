@@ -48,7 +48,7 @@ Ich entwickle jetzt [Codg](https://github.com/vcaesar/codg), ein einfach zu bedi
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [API-Dokumentation](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (Veraltet, nicht aktualisiert)
+<!-- - [API-Dokumentation](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (Veraltet, nicht aktualisiert) -->
 
 ## Donate
 
@@ -220,9 +220,11 @@ Die Laufzeitanforderungen von oben gelten weiterhin. Cgo-only-APIs wie
 Nicht unterstützte Operationen geben `ErrNotSupported` zurück (oder ein leeres
 Ergebnis).
 
-- **`mac`:** keine Fensterverwaltung — `ActiveName` gibt `ErrNotSupported`
-  zurück, `GetTitle` gibt `""` zurück, Minimieren/Maximieren/Schließen sind
-  No-Ops.
+- **`mac`:** die Fensterverwaltung (`GetTitle`, `GetBounds`, `ActivePid`,
+  `ActiveName`, `MinWindow`, `MaxWindow`, `CloseWindow`) nutzt die
+  Bedienungshilfen (Accessibility) und braucht die Berechtigung dafür;
+  `MaxWindow` schaltet den nativen Vollbildmodus um und `GetClient` entspricht
+  `GetBounds`.
 - **`wayland`, `libei`:** Wayland hat kein Protokoll für die globale
   Cursorposition. `Location()` liest den echten Cursor unter Hyprland
   (IPC-Socket) und KDE Plasma (KWin-Skript über D-Bus), sofern diese Abfrage

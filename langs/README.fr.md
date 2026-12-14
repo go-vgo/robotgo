@@ -48,7 +48,7 @@ Je développe actuellement [Codg](https://github.com/vcaesar/codg), un système 
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [Documentation de l'API](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (obsolète, plus mise à jour)
+<!-- - [Documentation de l'API](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (obsolète, plus mise à jour) -->
 
 ## Donate
 
@@ -219,9 +219,10 @@ Cgo comme `CaptureScreen` / `FreeBitmap` n'existent pas ; utilisez `CaptureImg`.
 Les opérations non prises en charge renvoient `ErrNotSupported` (ou un résultat
 vide).
 
-- **`mac` :** pas de gestion des fenêtres — `ActiveName` renvoie
-  `ErrNotSupported`, `GetTitle` renvoie `""`, et réduire/agrandir/fermer n'ont
-  aucun effet.
+- **`mac` :** la gestion des fenêtres (`GetTitle`, `GetBounds`, `ActivePid`,
+  `ActiveName`, `MinWindow`, `MaxWindow`, `CloseWindow`) passe par
+  l'Accessibilité et nécessite l'autorisation Accessibilité ; `MaxWindow`
+  bascule le plein écran natif et `GetClient` équivaut à `GetBounds`.
 - **`wayland`, `libei` :** Wayland n'a pas de protocole pour la position globale
   du curseur. `Location()` lit le vrai curseur sous Hyprland (socket IPC) et
   KDE Plasma (script KWin via D-Bus) lorsque cette requête réussit ; `wayland`

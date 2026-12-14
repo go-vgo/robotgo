@@ -48,7 +48,7 @@ RobotGo поддерживает Mac, Windows и Linux; а также подде
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [Документация API](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (устарела, больше не обновляется)
+<!-- - [Документация API](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (устарела, больше не обновляется) -->
 
 ## Donate
 
@@ -223,8 +223,11 @@ PowerShell: `$env:CGO_ENABLED = "0"; go build -tags purego .`
 `CaptureImg`. Неподдерживаемые операции возвращают `ErrNotSupported` (или
 пустой результат).
 
-- **`mac`:** без управления окнами — `ActiveName` возвращает `ErrNotSupported`,
-  `GetTitle` возвращает `""`, свернуть/развернуть/закрыть ничего не делают.
+- **`mac`:** управление окнами (`GetTitle`, `GetBounds`, `ActivePid`,
+  `ActiveName`, `MinWindow`, `MaxWindow`, `CloseWindow`) использует
+  универсальный доступ (Accessibility) и требует соответствующего разрешения;
+  `MaxWindow` переключает нативный полноэкранный режим, а `GetClient` равен
+  `GetBounds`.
 - **`wayland`, `libei`:** в Wayland нет протокола для глобальной позиции
   курсора. `Location()` читает реальный курсор в Hyprland (IPC-сокет) и
   KDE Plasma (скрипт KWin через D-Bus), если этот запрос успешен; `wayland`

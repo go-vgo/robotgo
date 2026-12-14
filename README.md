@@ -51,7 +51,7 @@ I build [Codg](https://github.com/vcaesar/codg) now, Easy code and work AI agent
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [API Docs](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (Deprecated, no updated)
+<!-- - [API Docs](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (Deprecated, no updated) -->
 
 ## Donate
 

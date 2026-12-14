@@ -48,7 +48,7 @@ RobotGo は Mac、Windows、Linux に対応しており、arm64 および x86-am
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [API ドキュメント](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md)（非推奨、更新されていません）
+<!-- - [API ドキュメント](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md)（非推奨、更新されていません） -->
 
 ## Donate
 
@@ -221,8 +221,10 @@ PowerShell：`$env:CGO_ENABLED = "0"; go build -tags purego .`
 Cgo 専用 API は存在しないため、`CaptureImg` を使用してください。サポートされない
 操作は `ErrNotSupported`（または空の結果）を返します。
 
-- **`mac`：** ウィンドウ管理なし —— `ActiveName` は `ErrNotSupported` を返し、
-  `GetTitle` は `""` を返します。最小化/最大化/クローズは何もしません。
+- **`mac`：** ウィンドウ管理（`GetTitle`、`GetBounds`、`ActivePid`、`ActiveName`、
+  `MinWindow`、`MaxWindow`、`CloseWindow`）はアクセシビリティを使用し、アクセシビリティ
+  の権限が必要です。`MaxWindow` はネイティブのフルスクリーンを切り替え、`GetClient`
+  は `GetBounds` と同じです。
 - **`wayland`、`libei`：** Wayland にはグローバルなカーソル位置を取得するプロトコル
   がありません。`Location()` は Hyprland（IPC ソケット）と KDE Plasma（D-Bus 経由の
   KWin スクリプト）で、その問い合わせが成功した場合に実際のカーソルを読み取ります。
