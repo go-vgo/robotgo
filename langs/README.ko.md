@@ -48,7 +48,7 @@ RobotGo는 Mac, Windows, Linux를 지원하며, arm64와 x86-amd64 아키텍처�
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [API 문서](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (지원 중단, 더 이상 업데이트되지 않음)
+<!-- - [API 문서](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (지원 중단, 더 이상 업데이트되지 않음) -->
 
 ## Donate
 
@@ -213,8 +213,10 @@ PowerShell: `$env:CGO_ENABLED = "0"; go build -tags purego .`
 전용 API는 존재하지 않으므로 `CaptureImg`를 사용하세요. 지원되지 않는 동작은
 `ErrNotSupported`를 반환합니다(또는 빈 결과).
 
-- **`mac`:** 창 관리 없음 — `ActiveName`은 `ErrNotSupported`를 반환하고,
-  `GetTitle`은 `""`를 반환하며, 최소화/최대화/닫기는 아무 동작도 하지 않습니다.
+- **`mac`:** 창 관리(`GetTitle`, `GetBounds`, `ActivePid`, `ActiveName`,
+  `MinWindow`, `MaxWindow`, `CloseWindow`)는 손쉬운 사용(Accessibility)을
+  사용하며 손쉬운 사용 권한이 필요합니다. `MaxWindow`는 네이티브 전체 화면을
+  전환하고, `GetClient`는 `GetBounds`와 같습니다.
 - **`wayland`, `libei`:** Wayland에는 전역 커서 위치를 위한 프로토콜이 없습니다.
   `Location()`은 Hyprland(IPC 소켓)와 KDE Plasma(D-Bus를 통한 KWin 스크립트)에서
   해당 조회가 성공하면 실제 커서를 읽습니다. `wayland`는 추가로 모든 출력의 배율

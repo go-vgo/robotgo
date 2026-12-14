@@ -48,7 +48,7 @@ RobotGo 支持 Mac、Windows 和 Linux；并且支持 arm64 与 x86-amd64 架构
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [API 文档](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md)（已弃用，不再更新）
+<!-- - [API 文档](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md)（已弃用，不再更新） -->
 
 ## Donate
 
@@ -211,8 +211,9 @@ PowerShell：`$env:CGO_ENABLED = "0"; go build -tags purego .`
 上述运行时要求依然适用。仅 Cgo 可用的 API，如 `CaptureScreen` / `FreeBitmap`，
 并不存在；请使用 `CaptureImg`。不支持的操作返回 `ErrNotSupported`（或空结果）。
 
-- **`mac`：** 无窗口管理 —— `ActiveName` 返回 `ErrNotSupported`，
-  `GetTitle` 返回 `""`，最小化/最大化/关闭为空操作。
+- **`mac`：** 窗口管理（`GetTitle`、`GetBounds`、`ActivePid`、`ActiveName`、
+  `MinWindow`、`MaxWindow`、`CloseWindow`）使用辅助功能（Accessibility），需要
+  辅助功能权限；`MaxWindow` 切换原生全屏，`GetClient` 等同于 `GetBounds`。
 - **`wayland`、`libei`：** Wayland 没有获取全局光标位置的协议。`Location()` 在
   Hyprland（IPC socket）和 KDE Plasma（通过 D-Bus 的 KWin 脚本）上查询成功时读取
   真实光标；`wayland` 还要求所有输出的缩放比例一致（缩放不同或旋转的输出会回退）。

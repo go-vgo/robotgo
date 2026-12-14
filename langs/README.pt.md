@@ -48,7 +48,7 @@ O [RobotGo-Pro](https://github.com/vcaesar/robotgo-pro) oferece versões em Java
 ## Docs
 
 - [GoDoc](https://godoc.org/github.com/go-vgo/robotgo) <br>
-- [Documentação da API](https://github.com/go-vgo/robotgo/blob/master/docs/doc.md) (Obsoleta, sem atualizações)
+<!-- - [Documentação da API](https://github.com/go-vgo/robotgo/blob/master/docs/archive/doc.md) (Obsoleta, sem atualizações) -->
 
 ## Donate
 
@@ -220,9 +220,10 @@ Os requisitos de execução acima continuam valendo. APIs exclusivas do Cgo, com
 `CaptureScreen` / `FreeBitmap`, não existem; use `CaptureImg`. Operações sem
 suporte retornam `ErrNotSupported` (ou um resultado vazio).
 
-- **`mac`:** sem gerenciamento de janelas — `ActiveName` retorna
-  `ErrNotSupported`, `GetTitle` retorna `""` e minimizar/maximizar/fechar não
-  fazem nada.
+- **`mac`:** o gerenciamento de janelas (`GetTitle`, `GetBounds`, `ActivePid`,
+  `ActiveName`, `MinWindow`, `MaxWindow`, `CloseWindow`) usa a Acessibilidade e
+  precisa da permissão de Acessibilidade; `MaxWindow` alterna a tela cheia
+  nativa e `GetClient` equivale a `GetBounds`.
 - **`wayland`, `libei`:** o Wayland não tem protocolo para a posição global do
   cursor. `Location()` lê o cursor real no Hyprland (socket IPC) e no
   KDE Plasma (script do KWin via D-Bus) quando essa consulta tem sucesso;
