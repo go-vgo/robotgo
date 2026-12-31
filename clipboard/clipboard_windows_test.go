@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-vgo/robotgo/internal/cliplock"
 	"golang.org/x/sys/windows"
 )
 
@@ -46,38 +47,80 @@ func TestUnlockIgnoresStaleLastError(t *testing.T) {
 	}
 }
 
-// A transient failure (ERROR_CLIPBOARD_NOT_OPEN right after a write on CI)
-// is retried until a read succeeds.
-func TestRetryReadTransient(t *testing.T) {
+// A transient failure (ERROR_CLIPBOARD_NOT_OPEN right after a write or paste
+// on CI) is retried until the call succeeds.
+func TestRetryTransient(t *testing.T) {
 	calls := 0
-	text, err := retryRead(func() (string, error) {
+	err := retry(func() error {
 		calls++
 		if calls < 3 {
-			return "", windows.ERROR_CLIPBOARD_NOT_OPEN
+			return windows.ERROR_CLIPBOARD_NOT_OPEN
 		}
-		return "s", nil
+		return nil
 	})
-	if err != nil || text != "s" || calls != 3 {
-		t.Fatalf("retryRead = %q, %v after %d calls", text, err, calls)
+	if err != nil || calls != 3 {
+		t.Fatalf("retry = %v after %d calls", err, calls)
 	}
 }
 
-// A persistent failure is reported once readTimeout elapses.
-func TestRetryReadTimeout(t *testing.T) {
-	old := readTimeout
-	readTimeout = 30 * time.Millisecond
-	defer func() { readTimeout = old }()
+// writeAll must retry: the first EmptyClipboard fails with
+// ERROR_CLIPBOARD_NOT_OPEN, as WriteAll did on CI.
+func TestWriteAllRetries(t *testing.T) {
+	cliplock.Lock(t)
+
+	old := emptyClipboard
+	defer func() { emptyClipboard = old }()
+	calls := 0
+	emptyClipboard = procFunc(func(a ...uintptr) (uintptr, uintptr, error) {
+		calls++
+		if calls == 1 {
+			return 0, 0, windows.ERROR_CLIPBOARD_NOT_OPEN
+		}
+		return old.Call(a...)
+	})
+
+	if err := writeAll("retry"); err != nil {
+		t.Fatal(err)
+	}
+	if calls < 2 {
+		t.Fatalf("EmptyClipboard called %d times, want a retry", calls)
+	}
+	if text, err := readAll(); err != nil || text != "retry" {
+		t.Fatalf("readAll = %q, %v", text, err)
+	}
+}
+
+type procFunc func(a ...uintptr) (uintptr, uintptr, error)
+
+func (f procFunc) Call(a ...uintptr) (uintptr, uintptr, error) { return f(a...) }
+
+// Invalid text is a permanent error and must not be retried.
+func TestWriteAllInvalidText(t *testing.T) {
+	start := time.Now()
+	if err := writeAll("a\x00b"); err == nil {
+		t.Fatal("writeAll: want error for NUL in text")
+	}
+	if d := time.Since(start); d >= retryTimeout {
+		t.Fatalf("writeAll took %v", d)
+	}
+}
+
+// A persistent failure is reported once retryTimeout elapses.
+func TestRetryTimeout(t *testing.T) {
+	old := retryTimeout
+	retryTimeout = 30 * time.Millisecond
+	defer func() { retryTimeout = old }()
 
 	start := time.Now()
 	calls := 0
-	_, err := retryRead(func() (string, error) {
+	err := retry(func() error {
 		calls++
-		return "", windows.ERROR_CLIPBOARD_NOT_OPEN
+		return windows.ERROR_CLIPBOARD_NOT_OPEN
 	})
 	if !errors.Is(err, windows.ERROR_CLIPBOARD_NOT_OPEN) || calls < 2 {
-		t.Fatalf("retryRead = %v after %d calls", err, calls)
+		t.Fatalf("retry = %v after %d calls", err, calls)
 	}
 	if d := time.Since(start); d > time.Second {
-		t.Fatalf("retryRead took %v", d)
+		t.Fatalf("retry took %v", d)
 	}
 }

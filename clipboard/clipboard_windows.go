@@ -27,9 +27,13 @@ var (
 	isClipboardFormatAvailable = user32.NewProc("IsClipboardFormatAvailable")
 	openClipboard              = user32.NewProc("OpenClipboard")
 	closeClipboard             = user32.NewProc("CloseClipboard")
-	emptyClipboard             = user32.NewProc("EmptyClipboard")
 	getClipboardData           = user32.NewProc("GetClipboardData")
 	setClipboardData           = user32.NewProc("SetClipboardData")
+
+	// an interface so tests can inject a failure
+	emptyClipboard interface {
+		Call(a ...uintptr) (uintptr, uintptr, error)
+	} = user32.NewProc("EmptyClipboard")
 
 	kernel32     = windows.NewLazySystemDLL("kernel32.dll")
 	globalAlloc  = kernel32.NewProc("GlobalAlloc")
@@ -84,22 +88,27 @@ func unlock(h uintptr) error {
 	return nil
 }
 
-// readTimeout bounds how long readAll retries a failed read.
-var readTimeout = time.Second
+// retryTimeout bounds how long retry repeats a failed read or write.
+var retryTimeout = time.Second
 
-// readAll retries the whole open-read-close cycle: right after a write,
-// clipboard listeners (clipboard history, RDP) can briefly take over and
-// GetClipboardData fails with ERROR_CLIPBOARD_NOT_OPEN.
 func readAll() (string, error) {
-	return retryRead(readOnce)
+	var text string
+	err := retry(func() (err error) {
+		text, err = readOnce()
+		return err
+	})
+	return text, err
 }
 
-func retryRead(read func() (string, error)) (string, error) {
-	limit := time.Now().Add(readTimeout)
+// retry repeats a whole open-access-close cycle: right after a write or
+// paste, other clipboard users (clipboard history, RDP) can briefly take over
+// and the calls fail with ERROR_CLIPBOARD_NOT_OPEN.
+func retry(fn func() error) error {
+	limit := time.Now().Add(retryTimeout)
 	for {
-		text, err := read()
+		err := fn()
 		if err == nil || time.Now().After(limit) {
-			return text, err
+			return err
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -149,7 +158,10 @@ func writeAll(text string) error {
 	if err != nil {
 		return err
 	}
+	return retry(func() error { return writeOnce(data) })
+}
 
+func writeOnce(data []uint16) error {
 	// "If the hMem parameter identifies a memory object, the object must have
 	// been allocated using the function with the GMEM_MOVEABLE flag."
 	size := uintptr(len(data)) * unsafe.Sizeof(data[0])
