@@ -57,6 +57,29 @@ I build [Codg](https://github.com/vcaesar/codg) now, Easy code and work AI agent
 
 Donors and sponsors, or others, Contact: vzvway@gmail.com
 
+### Sponsorship & Partnership
+
+This project is maintained in the author's spare time. Corporate or individual sponsorships are welcome to support ongoing development. Custom features, integrations, and business partnerships are also open for discussion.
+
+<table>
+<thead>
+<tr>
+<th width="220">Sponsor</th>
+<th align="left">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="center" valign="middle">
+<a href="https://browser302.com/?ref=robotgo"><b>Browser302</b></a>
+</td>
+<td valign="middle">
+Sponsored by <a href="https://browser302.com/?ref=robotgo">Browser302</a> - Zero-install cloud Chromium 159 sandbox with Stealth CDP, 19-tool Remote MCP, and Dedicated residential IPs for desktop and AI agents. Use code <code>NY2027</code> for $5 first-month Pro or a $1 24-hour pass.
+</td>
+</tr>
+</tbody>
+</table>
+
 ## Binding
 
 [ADB](https://github.com/vcaesar/adb), packaging android adb and ios wda, robotgo compatible API.
